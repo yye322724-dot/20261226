@@ -7,9 +7,10 @@ title: 程式設計與實習（一）：期末專案　教育電玩　作業筆�
 # 程式設計與實習（一）：期末專案　教育電玩　作業筆記
 
 :::info
-🌐 **作品網站（可直接執行）**：https://yye322724-dot.github.io/20261221/
-📦 **程式碼壓縮檔下載**：https://yye322724-dot.github.io/20261221/%E7%B9%B3%E4%BA%A4/%E6%95%99%E8%82%B2%E9%9B%BB%E7%8E%A9_20261220/%E6%95%99%E8%82%B2%E9%9B%BB%E7%8E%A9_20261220_%E7%A8%8B%E5%BC%8F%E7%A2%BC.zip
-💻 **GitHub 原始碼**：https://github.com/yye322724-dot/20261221
+🌐 **作品網站（可直接執行）**：https://yye322724-dot.github.io/20261226/
+📦 **程式碼壓縮檔下載**：https://yye322724-dot.github.io/20261226/%E7%B9%B3%E4%BA%A4/%E6%95%99%E8%82%B2%E9%9B%BB%E7%8E%A9_20261220/%E6%95%99%E8%82%B2%E9%9B%BB%E7%8E%A9_20261220_%E7%A8%8B%E5%BC%8F%E7%A2%BC.zip
+💻 **GitHub 原始碼**：https://github.com/yye322724-dot/20261226
+📝 **HackMD 筆記**：https://hackmd.io/@anliy/BJEAnV3ZQl
 :::
 
 ## 詢問AI_1
@@ -2875,7 +2876,7 @@ initialize().catch((error) => {
 
 ## 作業檢核清單
 
-> 完成 14 / 15 項（打包時間：2026/12/26 02:56:54）
+> 完成 14 / 15 項（打包時間：2026/12/26 02:58:20）
 
 - [x] 有詢問 AI 的筆記紀錄（1 段）
 - [x] 驗收條件全部通過（1 / 1）
