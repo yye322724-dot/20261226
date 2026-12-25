@@ -1,0 +1,987 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#f2f0ec">
+  <title>ADDIE 星光地產戰｜教學設計大冒險</title>
+  <style>
+    /* 全域設定：讓遊戲畫面填滿瀏覽器，並使用容易閱讀的繁體中文字體。 */
+    :root {
+      color-scheme: light;
+      font-family: "Noto Sans TC", "Microsoft JhengHei", system-ui, sans-serif;
+      color: #526b7a;
+      background: #dcedf3;
+      font-synthesis: none;
+      text-rendering: optimizeLegibility;
+      -webkit-font-smoothing: antialiased;
+      --ink: #526b7a;
+      --blue: #8fc9e2;
+      --blue-dark: #6eafcf;
+      --cream: #fff9ed;
+      --pink: #efbfd1;
+      --shadow: 0 16px 42px rgba(75, 103, 122, .20);
+    }
+
+    /* 基礎版面：three.js 畫布在底層，HTML 介面疊在上層。 */
+    * { box-sizing: border-box; }
+    html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; }
+    body { min-width: 320px; }
+    button { font: inherit; }
+    #game {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      min-height: 100svh;
+      overflow: hidden;
+      isolation: isolate;
+      background: linear-gradient(145deg, #dceef4, #f8e9df 58%, #d7ead8);
+    }
+    #world {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+      touch-action: none;
+    }
+    .hidden { display: none !important; }
+
+    /* 共用按鈕：提供清楚的觸控大小與鍵盤焦點提示。 */
+    .button {
+      min-height: 44px;
+      border: 0;
+      border-radius: 14px;
+      padding: 10px 16px;
+      color: var(--ink);
+      background: #fff;
+      box-shadow: 0 5px 14px rgba(39, 72, 90, .14);
+      font-weight: 800;
+      cursor: pointer;
+      transition: transform .16s ease, box-shadow .16s ease, background .16s ease;
+    }
+    .button:hover { transform: translateY(-2px); box-shadow: 0 8px 18px rgba(39, 72, 90, .2); }
+    .button:active { transform: translateY(1px) scale(.98); }
+    .button:focus-visible, #character-select:focus-visible {
+      outline: 3px solid #e8d9b8;
+      outline-offset: 3px;
+    }
+    .button-primary {
+      color: #fff;
+      background: linear-gradient(135deg, #afd8e6, #91bfd0);
+      color: #435e6b;
+    }
+    .button-soft { background: rgba(255,255,255,.9); }
+
+    /* 開場與結局：用卡片把故事、角色選擇和下一步放在一起。 */
+    .screen {
+      position: absolute;
+      z-index: 5;
+      inset: 0;
+      display: grid;
+      place-items: center;
+      padding: 22px;
+      overflow: auto;
+      background: rgba(239, 241, 237, .48);
+      backdrop-filter: blur(2px);
+    }
+    .story-card {
+      width: min(590px, 100%);
+      padding: clamp(22px, 4vw, 38px);
+      border: 1px solid rgba(255,255,255,.86);
+      border-radius: 28px;
+      background: rgba(255, 250, 243, .97);
+      box-shadow: var(--shadow);
+      text-align: center;
+    }
+    .eyebrow {
+      margin: 0 0 8px;
+      color: #83adbd;
+      font-size: .82rem;
+      font-weight: 900;
+      letter-spacing: .16em;
+    }
+    h1, h2, p { margin-top: 0; }
+    .story-card h1 { margin-bottom: 10px; font-size: clamp(1.7rem, 5vw, 2.7rem); line-height: 1.15; }
+    .story-copy { max-width: 45ch; margin: 0 auto 20px; color: #526573; line-height: 1.75; }
+    .start-note { min-height: 1.4em; margin: 14px 0 0; color: #7a5a35; font-size: .9rem; }
+    .character-select-row { display: grid; justify-items: center; gap: 8px; margin: 20px 0; font-weight: 850; }
+    #character-select {
+      width: min(280px, 100%);
+      min-height: 48px;
+      border: 1px solid #d5e0e6;
+      border-radius: 12px;
+      padding: 8px 12px;
+      color: var(--ink);
+      background: #fff;
+      font: inherit;
+    }
+
+    .mode-select-row { display: grid; justify-items: center; gap: 8px; margin: 16px 0 12px; font-weight: 850; }
+    .mode-select-row select, .character-pick select {
+      width: 100%; min-height: 46px; border: 1px solid #d5e0e6; border-radius: 12px;
+      padding: 8px 12px; color: var(--ink); background: #fff; font: inherit;
+    }
+    #mode-select { width: min(390px, 100%); }
+    .character-select-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 12px 0 16px; }
+    .character-pick { display: grid; gap: 7px; text-align: left; font-weight: 850; }
+    .character-pick.is-computer { opacity: .62; }
+    .start-rules { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; margin: 0 auto 18px; text-align: left; color: #536b78; font-size: .83rem; font-weight: 750; }
+    .start-rules span { padding: 7px 9px; border-radius: 10px; background: #f0f4ef; }
+    @media (max-width: 460px) { .character-select-grid, .start-rules { grid-template-columns: 1fr; } }
+    .hud-main { display: grid; gap: 7px; max-width: 400px; }
+    .duel-scoreboard { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
+    .player-summary { padding: 8px 10px; border: 2px solid rgba(169,210,226,.55); border-radius: 12px; background: rgba(237,246,248,.98); color: #58717d; font-size: .76rem; font-weight: 900; white-space: nowrap; box-shadow: 0 5px 15px rgba(39,72,90,.11); }
+    .player-summary.is-player-two { border-color: rgba(232,203,214,.62); background: rgba(250,241,242,.96); color: #806975; }
+    .player-summary.is-active { outline: 3px solid #e7d6ad; outline-offset: 1px; }
+
+    /* 單人遊戲狀態列：星星、答對數、回合和位置固定在左上角。 */
+    #hud {
+      position: absolute;
+      z-index: 3;
+      inset: max(14px, env(safe-area-inset-top)) 16px auto;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 12px;
+      width: auto;
+      pointer-events: none;
+    }
+    .hud-card, .hud-actions { pointer-events: auto; }
+    .hud-card {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+      padding: 11px 16px;
+      border: 1px solid rgba(255,255,255,.8);
+      border-radius: 16px;
+      background: rgba(255, 250, 243, .94);
+      box-shadow: 0 8px 24px rgba(39,72,90,.13);
+      font-weight: 850;
+    }
+    .hud-stat { white-space: nowrap; }
+    .hud-stat small { display: block; color: #71818b; font-size: .68rem; font-weight: 700; }
+    .hud-actions { display: flex; gap: 8px; }
+    .hud-actions .button { min-height: 42px; padding: 8px 12px; }
+    #rule-card {
+      position: absolute;
+      z-index: 3;
+      top: max(14px, env(safe-area-inset-top));
+      left: 50%;
+      width: min(340px, calc(100vw - 460px));
+      padding: 10px 14px;
+      border: 1px solid rgba(224, 211, 177, .82);
+      border-radius: 13px;
+      color: #695b46;
+      background: rgba(255, 249, 237, .96);
+      box-shadow: 0 7px 20px rgba(103, 78, 35, .14);
+      font-size: .82rem;
+      font-weight: 800;
+      line-height: 1.4;
+      text-align: center;
+      pointer-events: none;
+      transform: translateX(-50%);
+    }
+    #rule-card strong { color: #9a8050; }
+    #inventory-panel {
+      --inventory-width: 274px;
+      position: fixed; z-index: 14; top: 50%; right: 12px; transform: translateY(-50%);
+      box-sizing: border-box; width: min(var(--inventory-width), calc(100vw - 68px)); max-width: calc(100vw - 68px);
+      max-height: min(68svh, 560px); overflow-x: hidden; overflow-y: auto;
+      overflow-wrap: anywhere; padding: 13px; border: 1px solid rgba(255,255,255,.94); border-radius: 20px;
+      background: rgba(255,249,237,.98); box-shadow: 0 16px 38px rgba(53,83,103,.24);
+      backdrop-filter: blur(12px);
+    }
+    #inventory-toggle {
+      position: fixed; z-index: 16; top: 50%; right: 14px; transform: translateY(-50%);
+      width: 48px; min-width: 48px; min-height: 48px; padding: 6px; border: 1px solid rgba(255,255,255,.95);
+      border-radius: 16px; color: #526b7a; background: #fff9ed;
+      box-shadow: 0 8px 22px rgba(53,83,103,.2); font-size: 1.28rem; font-weight: 900; cursor: pointer;
+    }
+    #inventory-toggle[aria-expanded="true"] { right: calc(min(274px, 100vw - 68px) + 24px); }
+    #inventory-toggle:hover { transform: translateY(calc(-50% - 1px)); background: #fff; }
+    #inventory-toggle:focus-visible { outline: 3px solid #8fc9e2; outline-offset: 3px; }
+    #inventory-title { margin: 0 0 7px; font-size: .82rem; font-weight: 900; }
+    #inventory-list { display: grid; gap: 7px; }
+    .inventory-card {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      align-items: start;
+      gap: 5px 8px;
+      width: 100%;
+      max-width: 100%;
+      min-width: 0;
+      box-sizing: border-box;
+      border: 1px solid #dce5e9;
+      border-radius: 11px;
+      padding: 7px 8px;
+      color: var(--ink);
+      background: #fff;
+      font: inherit;
+      text-align: left;
+      white-space: normal;
+      overflow-wrap: anywhere;
+    }
+    button.inventory-card { cursor: pointer; }
+    button.inventory-card:disabled { cursor: not-allowed; }
+    button.inventory-card:not(:disabled):hover { border-color: #b5d6df; background: #f2f8f8; }
+    .inventory-card.has-items { border-color: #e0cc91; background: #fffdf6; }
+    .inventory-card.is-empty { border-color: #e0e3e1; color: #75818a; background: #f1f2ef; filter: saturate(.48); opacity: .8; }
+    .inventory-card:disabled:not(.is-empty) { cursor: not-allowed; }
+    .inventory-heading { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 6px; min-width: 0; }
+    .inventory-badge { flex: 0 0 auto; border-radius: 7px; padding: 3px 5px; background: #e7f2f7; color: #285d78; font-size: .7rem; font-weight: 900; white-space: nowrap; }
+    .inventory-badge-hint { background: #fff2cc; color: #795b18; }
+    .inventory-badge-eliminate { background: #fbe2db; color: #8c483a; }
+    .inventory-badge-protection { background: #e2f1e7; color: #35684b; }
+    .inventory-icon { flex: 0 0 auto; font-size: 1rem; line-height: 1.2; }
+    .inventory-name { min-width: 0; font-size: .78rem; line-height: 1.25; overflow-wrap: anywhere; }
+    .inventory-count { justify-self: end; align-self: start; color: #4e6470; font-size: .76rem; white-space: nowrap; }
+    .inventory-usage { grid-column: 1 / -1; color: #536871; font-size: .7rem; line-height: 1.38; overflow-wrap: anywhere; }
+    #inventory-note { margin: 7px 0 0; color: #66808d; font-size: .66rem; line-height: 1.4; overflow-wrap: anywhere; }
+    #hint-button:disabled { opacity: .58; cursor: not-allowed; transform: none; }
+    #dice-button {
+      position: fixed;
+      z-index: 18;
+      left: 50%; right: auto; bottom: max(24px, env(safe-area-inset-bottom));
+      min-width: 190px; min-height: 60px; padding: 12px 22px;
+      border: 2px solid rgba(255,255,255,.95); border-radius: 22px;
+      color: #36586d;
+      background: linear-gradient(135deg, #b8e4f5 0%, #9bd5ec 52%, #f8d9e5 100%);
+      font-size: 1.08rem; font-weight: 950;
+      box-shadow: 0 12px 28px rgba(56,105,132,.28), inset 0 2px 0 rgba(255,255,255,.75);
+      transform: translateX(-50%); cursor: pointer; pointer-events: auto;
+    }
+    #dice-button:hover { transform: translate(-50%, -3px); }
+    #dice-button:active { transform: translate(-50%, 1px) scale(.98); }
+    #dice-button:disabled { opacity: .62; cursor: wait; transform: translateX(-50%); }
+
+    /* 題目卡：把問題和選項放在畫面下方，不擋住棋盤的主要區域。 */
+    #question-panel {
+      position: absolute;
+      z-index: 4;
+      left: 50%;
+      bottom: max(18px, env(safe-area-inset-bottom));
+      width: min(680px, calc(100% - 340px));
+      max-height: min(54vh, 500px);
+      overflow: auto;
+      padding: 18px 20px 16px;
+      border: 1px solid rgba(255,255,255,.92);
+      border-radius: 22px;
+      background: rgba(255,250,243,.97);
+      box-shadow: var(--shadow);
+      transform: translateX(-50%);
+    }
+    .question-top { display: flex; justify-content: space-between; gap: 12px; color: #66808d; font-size: .82rem; font-weight: 800; }
+    #question-text { margin: 9px 0 13px; font-size: clamp(1rem, 2.1vw, 1.22rem); line-height: 1.5; }
+    #option-list { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    #challenge-area { display: grid; gap: 8px; }
+    .challenge-row { display: grid; grid-template-columns: minmax(100px, 1fr) minmax(110px, 1fr); gap: 8px; align-items: center; }
+    .challenge-row select { min-height: 40px; border: 1px solid #dce5e9; border-radius: 10px; padding: 6px 8px; color: var(--ink); background: #fff; font: inherit; }
+    #challenge-submit { justify-self: start; }
+    .option-button {
+      min-height: 48px;
+      padding: 9px 12px;
+      border: 1px solid #dce5e9;
+      border-radius: 12px;
+      background: #fff;
+      color: var(--ink);
+      text-align: left;
+      line-height: 1.4;
+      cursor: pointer;
+    }
+    .option-button:hover:not(:disabled) { border-color: #b5d6df; background: #f2f8f8; }
+    .option-button:disabled { cursor: default; opacity: .85; }
+    .option-button.is-correct { border-color: #b8d7c2; background: #edf5ef; }
+    .option-button.is-wrong { border-color: #e2c6bf; background: #f8efed; }
+    .question-footer { display: flex; align-items: center; gap: 10px; margin-top: 12px; }
+    #hint-button { min-height: 38px; padding: 7px 12px; font-size: .9rem; }
+    #hint-message { flex: 1; margin: 0; color: #8a6534; font-size: .88rem; line-height: 1.45; }
+    #answer-feedback { min-height: 1.35em; margin: 9px 0 0; font-size: .92rem; font-weight: 800; line-height: 1.5; }
+
+    /* 提示和狀態訊息：短暫顯示事件結果，並以動畫吸引玩家注意。 */
+    #toast {
+      position: absolute;
+      z-index: 6;
+      top: 88px;
+      left: 50%;
+      max-width: min(90vw, 530px);
+      padding: 11px 18px;
+      border-radius: 999px;
+      color: #fff;
+      background: rgba(36, 76, 97, .91);
+      box-shadow: 0 8px 20px rgba(23,56,74,.2);
+      text-align: center;
+      font-weight: 800;
+      opacity: 0;
+      pointer-events: none;
+      transform: translate(-50%, -8px);
+      transition: .22s ease;
+    }
+    #toast.is-visible { opacity: 1; transform: translate(-50%, 0); }
+    #event-notice {
+      position: absolute;
+      z-index: 4;
+      top: 50%;
+      left: 50%;
+      width: min(390px, calc(100vw - 36px));
+      padding: 17px 20px;
+      border: 2px solid rgba(255, 223, 145, .95);
+      border-radius: 20px;
+      color: #33434c;
+      background: rgba(255, 251, 239, .97);
+      box-shadow: 0 14px 38px rgba(38, 57, 69, .25);
+      text-align: center;
+      opacity: 0;
+      pointer-events: none;
+      transform: translate(-50%, calc(-50% + 10px)) scale(.97);
+      transition: opacity .2s ease, transform .2s ease;
+    }
+    #event-notice.is-visible { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+    #event-notice-title { margin: 0 0 6px; color: #937a55; font-size: 1.16rem; font-weight: 950; }
+    #event-notice-text { margin: 0; font-size: .98rem; font-weight: 800; line-height: 1.5; }
+    #score-float {
+      position: absolute;
+      z-index: 5;
+      left: 50%;
+      top: 50%;
+      color: #6f9b7d;
+      font-size: clamp(1.2rem, 3vw, 1.7rem);
+      font-weight: 950;
+      line-height: 1;
+      pointer-events: none;
+      opacity: 0;
+      text-shadow: 0 2px 6px rgba(255,255,255,.95), 0 4px 12px rgba(34,66,54,.22);
+      transform: translate(-50%, 0) scale(.86);
+    }
+    #score-float.is-visible { animation: score-float-rise 1.2s ease-out forwards; }
+    #score-float.score-float-loss { color: #b94e51; }
+    #score-float.score-float-shield { color: #3e7291; font-size: clamp(.95rem, 2.4vw, 1.25rem); }
+    @keyframes score-float-rise {
+      12% { opacity: 1; transform: translate(-50%, -4px) scale(1); }
+      100% { opacity: 0; transform: translate(-50%, -45px) scale(1.05); }
+    }
+    .pop { animation: pop .42s ease; }
+    @keyframes pop { 45% { transform: scale(1.08); } }
+    .result-icon { margin-bottom: 6px; font-size: 3rem; }
+    #end-summary { margin: 12px auto 20px; color: #586a74; line-height: 1.7; }
+    .award-card {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      width: min(430px, 100%);
+      margin: 12px auto 17px;
+      padding: 13px 15px;
+      border: 4px double #d9c79f;
+      border-radius: 14px;
+      color: #76694f;
+      background: linear-gradient(135deg, #fbf5e6, #f1e6c9);
+      box-shadow: 0 7px 18px rgba(143, 101, 28, .2);
+      text-align: left;
+    }
+    .award-seal { flex: 0 0 auto; font-size: 2.45rem; line-height: 1; }
+    .award-copy p { margin: 0; }
+    .award-kicker { color: #9b8962; font-size: .72rem; font-weight: 900; letter-spacing: .12em; }
+    .award-recipient { margin: 2px 0 !important; color: #806f4c; font-size: 1.15rem; font-weight: 950; }
+    .award-caption { color: #827763; font-size: .76rem; line-height: 1.35; }
+    #game.is-sunset .screen {
+      background: rgba(255,224,210,.24);
+      backdrop-filter: blur(1px);
+    }
+
+    @media (max-width: 1100px) {
+      #rule-card { top: 158px; width: min(460px, calc(100vw - 32px)); }
+    }
+
+    /* 小螢幕：HUD、規則卡分層排列，題目卡改為底部全寬。 */
+    @media (max-width: 720px) {
+      #hud { inset-inline: 9px; gap: 6px; }
+      .hud-main { max-width: calc(100vw - 112px); }
+      .hud-card { display: grid; grid-template-columns: repeat(3, max-content); gap: 5px 8px; max-width: calc(100vw - 120px); padding: 8px; border-radius: 13px; font-size: .76rem; }
+      .duel-scoreboard { grid-template-columns: 1fr; gap: 4px; max-width: min(270px, calc(100vw - 120px)); }
+      .player-summary { padding: 5px 7px; font-size: .65rem; }
+      .hud-stat small { font-size: .61rem; }
+      .hud-actions { gap: 5px; }
+      .hud-actions .button { width: 42px; min-width: 42px; padding: 7px; overflow: hidden; font-size: 0; }
+      .hud-actions .button span { font-size: 1rem; }
+      #question-panel {
+        bottom: max(10px, env(safe-area-inset-bottom));
+        width: calc(100% - 18px);
+        max-height: min(60svh, 470px);
+        padding: 13px;
+        border-radius: 18px;
+      }
+      #inventory-panel { --inventory-width: 245px; right: 9px; max-height: min(60svh, calc(100svh - 28px)); padding: 10px; }
+      #inventory-toggle { right: 10px; width: 44px; min-width: 44px; min-height: 44px; border-radius: 14px; }
+      #inventory-toggle[aria-expanded="true"] { right: calc(min(245px, 100vw - 68px) + 20px); }
+      #rule-card {
+        top: 210px;
+        left: 50%;
+        width: min(460px, calc(100vw - 18px));
+        padding: 8px 10px;
+        font-size: .72rem;
+        transform: translateX(-50%);
+      }
+      .inventory-card { gap: 4px; min-height: 54px; padding: 5px; }
+      .inventory-badge { font-size: .62rem; }
+      .inventory-icon { font-size: 1rem; }
+      .inventory-name { font-size: .72rem; }
+      .inventory-usage { font-size: .64rem; }
+      #question-text { margin: 7px 0 10px; font-size: 1rem; }
+      .option-button { min-height: 44px; padding: 8px; font-size: .88rem; }
+      #dice-button { left: 50%; right: auto; bottom: max(16px, env(safe-area-inset-bottom)); min-width: 150px; min-height: 52px; font-size: .94rem; }
+      #toast { top: 76px; font-size: .88rem; }
+    }
+    @media (max-width: 420px) {
+      .screen { padding: 12px; }
+      .story-card { padding: 21px 17px; border-radius: 22px; }
+      #inventory-panel { max-height: min(58svh, calc(100svh - 24px)); }
+      #option-list { grid-template-columns: 1fr; gap: 6px; }
+      #question-panel { max-height: min(64svh, 500px); }
+      #dice-button { bottom: max(12px, env(safe-area-inset-bottom)); }
+      .hud-card { gap: 6px; font-size: .73rem; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; animation-duration: .01ms !important; }
+    }
+    /* ===== 星光頒獎典禮 ===== */
+
+#end-screen.victory-screen {
+  overflow: hidden;
+  background: rgba(23, 29, 49, .42);
+  backdrop-filter: blur(5px);
+}
+
+#end-screen .victory-card {
+  position: relative;
+  z-index: 2;
+  width: min(760px, 100%);
+  max-height: 91svh;
+  overflow-y: auto;
+  border: 2px solid #f2dba2;
+  background: linear-gradient(
+    145deg,
+    #fffdf8,
+    #fff5e5 55%,
+    #f6eafa
+  );
+  box-shadow: 0 20px 65px rgba(25, 30, 60, .3);
+}
+
+.victory-ribbon {
+  margin: 0;
+  color: #a38caa;
+  font-weight: 850;
+  letter-spacing: .12em;
+}
+
+.victory-stage {
+  position: relative;
+  display: flex;
+  min-height: 165px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  margin: 10px auto;
+}
+
+.victory-stage::before {
+  content: "";
+  position: absolute;
+  width: 150px;
+  height: 150px;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle,
+    rgba(255, 218, 133, .55),
+    rgba(255, 218, 133, 0) 70%
+  );
+  opacity: 0;
+}
+
+.victory-stage::after {
+  content: "✦  ✧  ✦";
+  position: absolute;
+  top: 12px;
+  color: #e8c16c;
+  font-size: 1.4rem;
+  letter-spacing: 1.2rem;
+  opacity: 0;
+}
+
+.victory-stage .result-icon {
+  position: relative;
+  z-index: 2;
+  margin: 0;
+  font-size: 5rem;
+  line-height: 1.1;
+  filter: drop-shadow(0 9px 9px rgba(175, 128, 42, .28));
+  transform-origin: center bottom;
+}
+
+.victory-podium {
+  width: 112px;
+  height: 28px;
+  margin-top: 7px;
+  display: grid;
+  place-items: center;
+  border-radius: 9px 9px 5px 5px;
+  color: #fff9e8;
+  background: linear-gradient(90deg, #b58a49, #f2d68a, #b58a49);
+  box-shadow: 0 7px 12px rgba(143, 104, 40, .22);
+  font-size: .72rem;
+  font-weight: 1000;
+  opacity: 0;
+}
+
+.stage-star {
+  position: absolute;
+  color: #e3b950;
+  font-size: 2.2rem;
+  opacity: 0;
+}
+
+.stage-star-left {
+  left: 26%;
+  top: 22px;
+}
+
+.stage-star-right {
+  right: 26%;
+  bottom: 35px;
+}
+
+#end-title {
+  color: #80649b;
+  font-size: clamp(1.7rem, 4vw, 2.4rem);
+  font-weight: 1000;
+}
+
+.victory-subtitle {
+  margin-bottom: 16px;
+  color: #817887;
+  font-weight: 750;
+}
+
+#end-screen .award-card {
+  width: min(440px, 100%);
+  margin: 17px auto;
+  border: 3px double #dfbd70;
+  border-radius: 17px;
+  background: linear-gradient(135deg, #fff4d5, #f5e6c4);
+  box-shadow: 0 8px 24px rgba(185, 145, 65, .2);
+}
+
+#end-screen .award-seal {
+  font-size: 3rem;
+}
+
+.end-stats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 13px;
+  margin: 18px auto 22px;
+}
+
+.end-stat-card {
+  padding: 16px;
+  border-radius: 18px;
+  text-align: left;
+  box-shadow: 0 7px 20px rgba(74, 90, 110, .11);
+}
+
+.end-stat-card.is-player-one {
+  background: linear-gradient(145deg, #e5f4fc, #d5eaf7);
+}
+
+.end-stat-card.is-player-two {
+  background: linear-gradient(145deg, #fbeaf0, #f1dce9);
+}
+
+.end-stat-card.is-champion {
+  outline: 2px solid #e4bd61;
+}
+
+.end-stat-name {
+  display: flex;
+  justify-content: space-between;
+  gap: 5px;
+  font-weight: 950;
+  color: #5c6f7d;
+}
+
+.end-stat-tag {
+  color: #99773b;
+  font-size: .72rem;
+}
+
+.end-stat-stars {
+  margin: 12px 0;
+  color: #b18a42;
+}
+
+.end-stat-stars strong {
+  font-size: 2rem;
+}
+
+.end-stat-detail {
+  display: flex;
+  justify-content: space-between;
+  gap: 5px;
+  padding-top: 8px;
+  color: #637783;
+  font-size: .84rem;
+}
+
+.end-stat-detail strong {
+  color: #536779;
+}
+
+#end-screen .victory-button {
+  min-width: 190px;
+  min-height: 52px;
+  border-radius: 15px;
+}
+
+/* 只有頒獎開始時才依照時間播放各階段動畫。 */
+
+#end-screen.is-celebrating .victory-card .eyebrow {
+  animation: ceremony-rise .55s ease-out .1s both;
+}
+
+#end-screen.is-celebrating .victory-ribbon {
+  animation: ceremony-rise .55s ease-out .25s both;
+}
+
+#end-screen.is-celebrating .victory-stage::before {
+  animation: halo-pulse 1.5s ease-out .35s both;
+}
+
+#end-screen.is-celebrating .victory-stage::after {
+  animation: star-shine .7s ease-out 1.05s both;
+}
+
+#end-screen.is-celebrating #result-icon {
+  animation: trophy-drop .95s cubic-bezier(.18,.89,.32,1.35) .4s both;
+}
+
+#end-screen.is-celebrating .victory-podium {
+  animation: podium-rise .65s ease-out .9s both;
+}
+
+#end-screen.is-celebrating .stage-star-left {
+  animation: star-pop .65s ease-out 1.15s both;
+}
+
+#end-screen.is-celebrating .stage-star-right {
+  animation: star-pop .65s ease-out 1.35s both;
+}
+
+#end-screen.is-celebrating #end-title {
+  animation: title-reveal .7s ease-out 1.25s both;
+}
+
+#end-screen.is-celebrating .victory-subtitle {
+  animation: ceremony-rise .65s ease-out 1.5s both;
+}
+
+#end-screen.is-celebrating .award-card:not(.hidden) {
+  animation: award-delivery .85s cubic-bezier(.2,.8,.3,1.3) 1.8s both;
+}
+
+#end-screen.is-celebrating .end-stat-card:nth-child(1) {
+  animation: stats-arrive .65s ease-out 2.45s both;
+}
+
+#end-screen.is-celebrating .end-stat-card:nth-child(2) {
+  animation: stats-arrive .65s ease-out 2.7s both;
+}
+
+#end-screen.is-celebrating .victory-button {
+  animation: button-arrive .65s ease-out 3.3s both;
+}
+
+@keyframes trophy-drop {
+  0% {
+    opacity: 0;
+    transform: translateY(-100px) scale(.35) rotate(-22deg);
+  }
+  65% {
+    opacity: 1;
+    transform: translateY(10px) scale(1.2) rotate(8deg);
+  }
+  82% {
+    transform: translateY(-7px) scale(.95);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes halo-pulse {
+  0% { opacity: 0; transform: scale(.5); }
+  50% { opacity: 1; transform: scale(1.15); }
+  100% { opacity: .8; transform: scale(1); }
+}
+
+@keyframes podium-rise {
+  from { opacity: 0; transform: translateY(25px) scaleX(.6); }
+  to { opacity: 1; transform: translateY(0) scaleX(1); }
+}
+
+@keyframes star-pop {
+  from { opacity: 0; transform: scale(.1) rotate(-45deg); }
+  to { opacity: 1; transform: scale(1) rotate(15deg); }
+}
+
+@keyframes star-shine {
+  from { opacity: 0; transform: scale(.5); }
+  to { opacity: 1; transform: scale(1.15); }
+}
+
+@keyframes title-reveal {
+  from { opacity: 0; transform: translateY(25px) scale(.8); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@keyframes ceremony-rise {
+  from { opacity: 0; transform: translateY(18px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes award-delivery {
+  0% { opacity: 0; transform: translateY(-35px) scale(.75); }
+  70% { opacity: 1; transform: translateY(6px) scale(1.05); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@keyframes stats-arrive {
+  from { opacity: 0; transform: translateY(28px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes button-arrive {
+  from { opacity: 0; transform: scale(.8); }
+  to { opacity: 1; transform: scale(1); }
+}
+
+/* 從上方飄落的彩帶與星星。 */
+
+.victory-confetti {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.victory-confetti i {
+  position: absolute;
+  top: -20px;
+  width: 8px;
+  height: 13px;
+  border-radius: 3px;
+  opacity: 0;
+  animation: confetti-fall var(--fall-time) linear var(--fall-delay) forwards;
+}
+
+.victory-confetti i:nth-child(3n) {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+}
+
+@keyframes confetti-fall {
+  0% {
+    opacity: 0;
+    transform: translateY(-10vh) rotate(0);
+  }
+  12% { opacity: 1; }
+  100% {
+    opacity: .9;
+    transform: translate3d(var(--drift), 110vh, 0) rotate(720deg);
+  }
+}
+
+@media (max-width: 600px) {
+  .end-stats { gap: 8px; }
+  .end-stat-card { padding: 10px; }
+  .end-stat-stars strong { font-size: 1.5rem; }
+  .end-stat-name { font-size: .82rem; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #end-screen.is-celebrating *,
+  #end-screen.is-celebrating *::before,
+  #end-screen.is-celebrating *::after {
+    animation-duration: .01ms !important;
+  }
+}
+  </style>
+</head>
+<body>
+  <!-- 主遊戲容器：3D 場景和所有操作介面都放在這個全螢幕區域。 -->
+  <main id="game" aria-label="ADDIE 星光地產戰遊戲">
+    <canvas id="world" aria-label="可拖曳旋轉、滾輪縮放的 3D ADDIE 棋盤"></canvas>
+
+    <!-- 開場場景：選擇單人角色後開始冒險。 -->
+    <section id="start-screen" class="screen" aria-labelledby="game-title">
+      <div class="story-card">
+        <p class="eyebrow">EDTECH · LEARNING QUEST</p>
+        <h1 id="game-title">ADDIE 星光地產戰</h1>
+        <p class="story-copy">
+          星光小鎮的房子都失去光芒了！在 7×7 棋盤上回答 ADDIE 問題、購買十二間特色房產，
+          再用道具和升級策略提高過路費，成為星光小鎮的地產王！
+        </p>
+        <div class="mode-select-row">
+          <label for="mode-select">選擇遊戲模式</label>
+          <select id="mode-select" aria-label="選擇遊戲模式">
+            <option value="local">雙人同機（輪流操作）</option>
+            <option value="cpu">單人對戰電腦（離線）</option>
+          </select>
+        </div>
+        <div class="character-select-grid">
+          <div class="character-pick">
+            <label for="player1-character-select">玩家 1 角色</label>
+            <select id="player1-character-select" aria-label="玩家一角色">
+              <option value="cinnamoroll">大耳狗</option>
+              <option value="pompom">布丁狗</option>
+            </select>
+          </div>
+          <div class="character-pick">
+            <label for="player2-character-select">玩家 2 角色</label>
+            <select id="player2-character-select" aria-label="玩家二角色">
+              <option value="pompom">布丁狗</option>
+              <option value="cinnamoroll">大耳狗</option>
+            </select>
+          </div>
+        </div>
+        <div class="start-rules">
+          <span>🏠 答對題目後花 10 星購屋</span>
+          <span>⭐ 升級費：Lv.1→Lv.2 10 星；Lv.2→Lv.3 15 星</span>
+          <span>💰 房租 Lv.1 付 10 星，升級後 15／20 星</span>
+          <span>🎒 路障、偷星、反轉道具可干擾對手</span>
+        </div>
+        <button id="start-button" class="button button-primary" disabled>開始對戰</button>
+        <p id="start-note" class="start-note" role="status">每人起始 30 顆星；答對題目、經過起點與道具都會影響資產，對手破產即勝利。</p>
+      </div>
+    </section>
+
+    <!-- 單人 HUD：顯示星星、答對數、回合與目前位置。 -->
+    <header id="hud" class="hidden">
+      <div class="hud-main">
+        <div class="hud-card" aria-live="polite">
+          <span class="hud-stat"><small>目前玩家</small><strong id="current-player-value">玩家 1</strong></span>
+          <span class="hud-stat"><small>星星</small>⭐ <span id="score-value">30</span></span>
+          <span class="hud-stat"><small>答對</small><span id="correct-value">0</span></span>
+          <span class="hud-stat"><small>回合</small><span id="turn-value">1 回合</span></span>
+          <span class="hud-stat"><small>位置</small><span id="position-value">1 / 24</span></span>
+        </div>
+        <div id="duel-scoreboard" class="duel-scoreboard" aria-live="polite">
+          <div id="player1-summary" class="player-summary is-active">玩家 1　⭐ 30　🏠 0　資產 30</div>
+          <div id="player2-summary" class="player-summary is-player-two">玩家 2　⭐ 30　🏠 0　資產 30</div>
+        </div>
+      </div>
+      <div class="hud-actions">
+        <button id="camera-button" class="button button-soft" aria-label="重置鏡頭" title="重置鏡頭"><span aria-hidden="true">⟳</span> 重置鏡頭</button>
+        <button id="restart-button" class="button button-soft" aria-label="重新開始" title="重新開始"><span aria-hidden="true">↻</span> 重新開始</button>
+      </div>
+    </header>
+    <aside id="rule-card" class="hidden" aria-label="遊戲規則">
+      <strong>購屋 10 星</strong>・<strong>升級 Lv.1→Lv.2 10 星；Lv.2→Lv.3 15 星</strong>・房租 10／15／20 星；對手破產即勝利。
+    </aside>
+    <button id="inventory-toggle" class="hidden" type="button" aria-label="開啟道具欄" title="開啟道具欄" aria-controls="inventory-panel" aria-expanded="false">🎒</button>
+    <aside id="inventory-panel" class="hidden" aria-label="玩家道具欄">
+      <p id="inventory-title">🎒 道具欄</p>
+      <div id="inventory-list"></div>
+      <p id="inventory-note">提示／消去卡需在適合的答題時機使用；保護卡遇到負面命運時會自動抵銷並消耗。</p>
+    </aside>
+
+    <!-- 擲骰控制：支援點擊按鈕，也能在非輸入欄位時按空白鍵。 -->
+    <button id="dice-button" class="button hidden" type="button" aria-label="擲骰前進">🎲 擲骰前進 <small>(Space)</small></button>
+
+    <!-- 問答場景：踩到問答格時出題，選項下方顯示提示和正誤解析。 -->
+    <section id="question-panel" class="hidden" aria-labelledby="question-text">
+      <div class="question-top">
+        <span id="question-label">ADDIE 問答</span>
+        <span id="question-count">題庫挑戰</span>
+      </div>
+      <h2 id="question-text">載入題目中……</h2>
+      <div id="option-list"></div>
+      <div id="challenge-area" class="hidden"></div>
+      <div class="question-footer">
+        <button id="hint-button" class="button button-soft">💡 提示</button>
+        <p id="hint-message" role="status"></p>
+      </div>
+      <p id="answer-feedback" role="status" aria-live="polite"></p>
+    </section>
+
+    <!-- 即時事件：顯示骰子、機會格和得分回饋。 -->
+    <div id="toast" role="status" aria-live="polite"></div>
+    <aside id="event-notice" role="status" aria-live="assertive" aria-atomic="true">
+      <p id="event-notice-title"></p>
+      <p id="event-notice-text"></p>
+    </aside>
+    <div id="score-float" aria-hidden="true"></div>
+
+    <!-- 星光小鎮頒獎典禮 -->
+<section id="end-screen" class="screen hidden victory-screen">
+
+  <div class="victory-confetti" aria-hidden="true"></div>
+
+  <div class="story-card victory-card">
+
+    <p class="eyebrow">✦ STARLIGHT AWARDS ✦</p>
+
+    <p class="victory-ribbon">本局冒險圓滿落幕</p>
+
+    <div class="victory-stage">
+      <span class="stage-star stage-star-left">✦</span>
+
+      <div id="result-icon" class="result-icon">
+        🏆
+      </div>
+
+      <span class="stage-star stage-star-right">✧</span>
+
+      <div class="victory-podium">
+        <span>NO. 1</span>
+      </div>
+    </div>
+
+    <h2 id="end-title">星光冠軍！</h2>
+
+    <p id="end-subtitle" class="victory-subtitle">
+      恭喜成為星光小鎮的地產大亨！
+    </p>
+
+    <div id="award-card" class="award-card hidden">
+      <div class="award-seal">🏅</div>
+
+      <div class="award-copy">
+        <p class="award-kicker">STARLAND CHAMPION</p>
+        <p id="end-award-winner" class="award-recipient"></p>
+        <p class="award-caption">
+          星光小鎮地產大亨榮譽獎章
+        </p>
+      </div>
+    </div>
+
+    <div id="end-summary" class="end-stats"></div>
+
+    <button
+      id="play-again-button"
+      class="button button-primary victory-button"
+    >
+      🔄 再玩一次
+    </button>
+
+  </div>
+</section>
+  </main>
+  <!-- 使用專案內的 Three.js ES Module，不連接外部 CDN。 -->
+  <script type="module" src="./main.js"></script>
+</body>
+</html>
